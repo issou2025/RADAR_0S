@@ -22960,6 +22960,122 @@
     "proposal_path": "/proposals/lead_20261205_233513_002.md"
   },
   {
+    "title": "Docs: update pyrevit-style.md for the CPython migration",
+    "description": "## Description\n\n`docs/pyrevit-style.md` was written for IronPython 2.7 with CPython as a footnote. Recent CPython fixes (mostly #4234, #4262–#4269, #4313) found a set of idioms that work on IronPython and break or differ on CPython. The guide still recommends some of them and doesn't mention the rest. New contributors and AI agents follow this guide, so they will keep reintroducing these.\n\n## Gaps found\n\n**Wrong or misleading today**\n\n- `from pyrevit.framework import List` is presented as the right way to get `List` (Imports, and the anti-pattern table). That is fine for the import, but `List[T](python_list)` relies on IronPython coercion and raises `TypeError` under pythonnet. Add `framework.to_clr_list(T, iterable)` as the rule (#4234). The checker rule is CLR-LIST.\n- The script template and Python compatibility section assume IronPython 2.7 (`# -*- coding: utf-8 -*-`, `.format` only). CPython always reads UTF-8, and f-strings are fine on 3.x.\n- The \"No inline comments\" bullet still allows import group labels. AGENTS.md has no such exception, so the Imports block (the `# helpers`, `# constants`, `# wrappers` lines) and the bullet need to go.\n\n**Missing: idioms that differ per engine**\n\n| Don't | Do | Source |\n|---|---|---|\n| `Element.Name.GetValue(e)` / `.SetValue` | `query.get_name(e)`, `e.Name = ...` | #4234, #4267 |\n| `str(ex)` in alerts for .NET exceptions (prints the stack trace on CPython) | `coreutils.get_exception_message(ex)` | #4263, #4313 (open) |\n| `element.Parameter[...]`, `element.Geometry[opts]` | `get_Parameter(...)`, `get_Geometry(opts)` | CLR-NAMED-INDEXER |\n| `pickle.dump(obj, f)` for files another engine may read | `protocol=2`; don't pickle .NET enums | #4268 |\n| `rpw` `FlexForm` | `pyrevit.forms` | #4267 |\n| Python subclass of a WPF `UserControl` + `wpf.LoadComponent` | `forms.WPFWindow` / `WPFPanel` with a `Window`/`Page` root; `forms.Reactive` instead of hand-written `INotifyPropertyChanged` | #4269 |\n| Passing `self` to WPF as the native window (`.Owner = self`) | Not valid on CPython (FORM-NATIVE rule) | checker |\n| `clr.Reference` out-params in scripts | the wrappers (`geom.intersect_curves`, `create.load_family`) | CLR-REF |\n| Python classes implementing a Revit interface | need a unique `__namespace__` | `cpython.md` |\n| Returning or indexing `dict.keys()`, `map()`, `filter()`, `zip()` | wrap in `list()` | PY3-VIEW |\n| `str(float)` or non-ASCII literals in user-visible text | format explicitly (`%.12g`); text must match across engines | #4264 |\n\n(`ElementId` as dict key: #4262 keyed by `get_elementid_value_func()` as an interim fix; the root cause was fixed in the pythonnet fork by #4314. Decide whether the guide still recommends integer keys.)\n\n**Structure**\n\n- Replace \"Python compatibility\" with a \"Writing for several engines\" section. It should state the baseline (write for 2.7 and 3 until the default engine changes, or Python 3 first), how to choose an engine (`#! python3` shebang, `bundle.yaml`), and a pointer to `pipenv run check-py3` with its rule list.\n- Don't duplicate `docs/build-extensions/scripting/cpython.md` (\"Differences from IronPython\"). Link to it, and keep only the do/don't pairs in the guide's anti-pattern table.\n- Check the \"For AI agents\" section: the agent runtime has its own rules.\n\n## Acceptance\n\n- Each row above is either in the guide or consciously left out, with the reason given in the PR.\n- `mkdocs build --strict` passes and the page follows the [documentation rules](https://github.com/pyrevitlabs/pyRevit/blob/develop/docs/contribute/documentation.md#documentation-rules).\n- Examples in the guide pass `pipenv run check-py3` and `ruff`.\n\n## Related\n\n#3567 (CPython RFC), #4234, #4262, #4263, #4264, #4267, #4268, #4269, #4313.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/pyrevitlabs/pyRevit/issues/4392",
+    "published_date": "2026-12-06",
+    "language": "en",
+    "score": 100,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains structural drawings (+20)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261206_234319_000",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-06T23:43:19.248222",
+    "updated_at": "2026-12-06T23:43:19.248228",
+    "keywords_detected": [
+      "need"
+    ],
+    "service_type": "STRUCTURAL_DRAWINGS",
+    "offer_page": "/offers/structural-drawings.html",
+    "budget_detected": "not specified",
+    "recommended_price": "800 - 2000 EUR",
+    "questions_to_ask": [
+      "Avez-vous déjà réalisé l'étude de sol géotechnique pour les fondations ?",
+      "Quelles sont les charges d'exploitation particulières (machines, toiture végétalisée) ?",
+      "Fournissez-vous les plans d'architecte définitifs au format DWG ?",
+      "Quels sont les détails d'exécution attendus (nomenclatures d'acier, détails de ferraillage) ?",
+      "Quel est votre calendrier souhaité pour la validation des plans ?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/structural-drawings.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/structural-drawings.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261206_234319_000.md"
+  },
+  {
+    "title": "Idea: research and study library recipe for architects (source table, official vs community, daily note)",
+    "description": "Type: enhancement\n\n## Context\n\nA session with no archi-magic skill and no Revit. Task type: help an architect plan for a licensure exam in a short time, then build a study-resource library in a private git repo. This shows a task type that archi-magic does not cover: study, research and long-running document upkeep for an architect.\n\n## What happened\n\n- Request 1: a fast study plan. Request 2: connect to the user's existing private repo, commit, push, open a pull request, merge.\n- Request 3: research online and collect as many resources as possible (PDFs, lecture recordings, quizzes, experience reports), so that other agents can write quiz questions each day from the library.\n- The agent split the research over six general-purpose subagents, one for each exam division plus one for general resources, and later synced a daily quiz file with a script of a scheduled task.\n- Friction seen: finding the user's repo needed several `gh` calls (listing repos, then a search by name); the app's \"create PR\" action was not available, so the agent fell back to `gh pr create`; a worktree was used to avoid mixing changes.\n- No source-quality rules were visible: subagents were told to collect resources, but nothing told them to record the date, the source type and whether a resource is official or a personal opinion.\n\n## Proposed change\n\nConsider a small `am-study` or `am-research` recipe for architects:\n1. Plan from the user's hours and date, with a weekly template.\n2. Research with a source table: link, date, official or not, free or paid, last checked.\n3. Keep official material (exam body) separate from community material.\n4. Daily update note: what was added, what was removed.\n5. Never copy long text from paid or private sources: summarize and link.\n\n## Acceptance ideas\n\n- A research run ends with a table with date and source type for each item.\n- Official and community sources are in separate sections.\n- The daily note lists additions only once.\n\n## Not verified\n\nI did not read the subagent outputs, so I do not know the quality of the resources. This may be outside the scope of the plugin; the team can decide.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/zsenarchitect/archi-magic/issues/395",
+    "published_date": "2026-12-06",
+    "language": "en",
+    "score": 100,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains buying intent keywords (+20)",
+      "Budget detected (+15)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261206_234319_001",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-06T23:43:19.249381",
+    "updated_at": "2026-12-06T23:43:19.249385",
+    "keywords_detected": [
+      "paid",
+      "need",
+      "available"
+    ],
+    "service_type": "PDF_TO_REVIT",
+    "offer_page": "/offers/pdf-to-revit.html",
+    "budget_detected": "not specified",
+    "recommended_price": "350 - 900 USD",
+    "questions_to_ask": [
+      "How many levels/floors does the building have?",
+      "Are the PDF plans fully dimensioned, or do we have a graphic scale?",
+      "Do you require elevations and sections, or floor plans only?",
+      "Do you require a specific Revit version (e.g. Revit 2023, 2024)?",
+      "What is your target deadline for the initial draft?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/pdf-to-revit.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/pdf-to-revit.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261206_234319_001.md"
+  },
+  {
     "id": "lead_2026_001",
     "title": "Need Revit freelancer to convert PDF house plans",
     "description": "Looking for someone to convert PDF house plans into a clean Revit model. The house is a standard 2-story family home. Standard LOD 200 is sufficient. I need the RVT file plus exported DWG plans and PDF sheets.",
@@ -44177,6 +44293,120 @@
       "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
     },
     "proposal_path": "/proposals/lead_20261206_145049_000.md"
+  },
+  {
+    "title": "am-safe-change: recipe to answer a written review comment (RFI style)",
+    "description": "Type: enhancement\n\n## Context\n\nRevit 2026, pyRevit agent runtime, a large workshared model. Skills loaded: `am-safe-change` only. Task type: answer a written review comment (an RFI-style comment on a floor finish plan, given as a screenshot). No am-* skill covers this task, so the agent improvised the whole flow.\n\n## What happened\n\n- The user first asked what \"RFI\" means, then pasted the comment as an image and said \"I did not understand, how should I change my drawing?\".\n- The agent read the comment, searched sheets, views and schedules for the cited assembly code, and found that three documents disagreed (spec, a detail, the plan). It turned the comment into three changes: mark an extent on the plan, add a row to two index sheets, and write a new detail.\n- Step 1 (extent outline and label on the plan) went through `am-safe-change`. Step 2 was correctly not made in the model, because one index sheet is a synced table and the other is an image of a PDF. The agent wrote the text for the owner instead.\n- Step 3 (find out whether anyone already drew the detail) sent a text search over every view. It ran 600 seconds and timed out (already covered by #259).\n- The user then decided to ask a colleague first and asked to undo step 1. This took another preview, approval, dry run and run, because deletes go through the same gate.\n- Small items: no PIL in the Python on the machine, so a crop of the capture needed a PowerShell workaround.\n\n## Proposed change\n\nA short recipe (new skill or a section in `am-safe-change`) for \"respond to a review comment\":\n1. Restate the comment as a list of claims and a list of requested changes, in the user's language.\n2. Check each claim against the model and the documents first. Say which documents disagree.\n3. Before any model change, ask who owns the answer. Many comments are decisions for a colleague or consultant. Offer a ready message to that person as the first option.\n4. Separate changes into: in the model, in a synced or linked source (give text, do not edit), in a PDF or image (give text only).\n5. Mark every change as undoable and say how: record the ids of what was added.\n\n## Acceptance ideas\n\n- Given a comment screenshot, the agent lists claims and requested changes before any `run_modify`.\n- The agent asks about ownership before the first model change, and offers the colleague message.\n- A synced table or a PDF image is never edited; the agent gives the text for the owner.\n- A \"take back\" request names the recorded ids and needs one approval.\n\n## Not verified\n\nI did not check whether the user's colleague answered. I did not test this on another model. Related but different: #349 (editing BEP documents) and closed #182 (project documents as input).\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/zsenarchitect/archi-magic/issues/394",
+    "published_date": "2026-12-06",
+    "language": "en",
+    "score": 90,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261206_234319_002",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-06T23:43:19.249856",
+    "updated_at": "2026-12-06T23:43:19.249859",
+    "keywords_detected": [
+      "need",
+      "project"
+    ],
+    "service_type": "PDF_TO_REVIT",
+    "offer_page": "/offers/pdf-to-revit.html",
+    "budget_detected": "not specified",
+    "recommended_price": "350 - 900 USD",
+    "questions_to_ask": [
+      "How many levels/floors does the building have?",
+      "Are the PDF plans fully dimensioned, or do we have a graphic scale?",
+      "Do you require elevations and sections, or floor plans only?",
+      "Do you require a specific Revit version (e.g. Revit 2023, 2024)?",
+      "What is your target deadline for the initial draft?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/pdf-to-revit.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/pdf-to-revit.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261206_234319_002.md"
+  },
+  {
+    "title": "Revit freezes in isolated test sessions: finalizer deadlock after Reload (2.7.12) and WPF composition hang in Agent Tests (CPython) (3.4.2)",
+    "description": "Seen twice in the first smoke pass for the 7.2.0 qualification (#4334), `upstream/develop` @ `7bb5ebf86`, Revit 2026.1, isolated launches (`pyrevit launch <clone> default|342 2026 --isolated`), `agent.reckless` off, Snowdon Towers open. Neither freeze reproduced on a fresh session, so this is evidence for the next time one shows up, not a confirmed defect. Both sessions were ended by stopping their own pid; stacks were taken with cdb (`-pv`, non-invasive), and I can attach the dumps.\n\n**1. IronPython 2.7.12, after a Reload**\n\nSequence: DevTools enabled through the config and a Reload, then posted DevTools buttons (`UIApplication.PostCommand`, accepted but they never ran), then a posted **About**, whose window I closed. The session stopped answering agent requests (\"Revit did not become idle\"), CPU flat, window \"Responding\".\n\n- UI thread: inside the posted command, Revit's `UIFrameworkInterop` `GCControlScope` → `GC.WaitForPendingFinalizers` (via `CoWaitForMultipleHandles`).\n- .NET finalizer thread: `RCWCleanupList::ReleaseRCWListInCorrectCtx` → cross-apartment COM call that waits for the UI STA.\n\nThe two threads wait on each other. It has the shape of #3998 (closed as not reproducible). I could not repeat it with the same About steps, with or without UI Automation, on a fresh session.\n\n**2. IronPython 3.4.2, Agent Tests**\n\nSequence on a fresh session: **Run Agent Tests** (passed), then **Run Agent Library Tests**, **Run Agent Approval Tests** and **Run Agent Tests (CPython)** posted one after the other. Revit stopped responding about 5 minutes into the CPython button with `agent-test-other.rvt` (the scratch project) active, CPU flat.\n\n- UI thread: `OnMDIActivate` → `showPropertiesPalette` → `PropertiesPaletteView::OnInitialUpdate` → WPF `HwndTarget.UpdateWindowSettings` → `MilComposition_SyncFlush` → `wpfgfx_cor3!CMilConnection::SynchronizeChannel` waiting on a single object.\n\nOn a fresh 2.7.12 session the same four buttons, run one at a time, all passed, so the sequence (or 3.4.2) may matter. The four buttons are documented as needing a hands-off machine (\"a tooltip open while they switch documents can crash Revit\"); a cause outside pyRevit (display or GPU state) is possible.\n\n**Ask**\n\n- Keep this as the record for the next hang; if one shows up with the same stack, add it here and reopen #3998 if it is the finalizer shape.\n- Release qualification: run the Agent Tests buttons one at a time and wait for each to finish.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/pyrevitlabs/pyRevit/issues/4391",
+    "published_date": "2026-12-06",
+    "language": "en",
+    "score": 90,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261206_234319_003",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-06T23:43:19.250340",
+    "updated_at": "2026-12-06T23:43:19.250344",
+    "keywords_detected": [
+      "need",
+      "project"
+    ],
+    "service_type": "BIM_MODELING",
+    "offer_page": "/offers/bim-modeling.html",
+    "budget_detected": "not specified",
+    "recommended_price": "300 - 800 USD",
+    "questions_to_ask": [
+      "Could you describe the project scope and deliverables in detail?",
+      "Do you have any existing drawings or reference documents?",
+      "What is your target budget range?",
+      "What is your expected timeline?",
+      "Which tools/software do you prefer for this project?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261206_234319_003.md"
   },
   {
     "id": "lead_2026_002",
@@ -105205,6 +105435,62 @@
       "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
     },
     "proposal_path": "/proposals/lead_20261205_233513_005.md"
+  },
+  {
+    "title": "Tests: test_engine_directory_is_on_sys_path_once fails from the second command of an IronPython 3.4.2 session",
+    "description": "Found in the first smoke pass for the 7.2.0 qualification (#4334), `upstream/develop` @ `7bb5ebf86`, Revit 2026.1.\n\n`Debug > Unit Tests > Run All Tests` on IronPython 3.4.2 fails one test, but only from the second command of a session on:\n\n```\ntest_sys_path.EngineDirectoryTests.test_engine_directory_is_on_sys_path_once\nAssertionError: 1 != 0   (pyrevitlib/pyrevit/unittests/test_sys_path.py:227)\n```\n\n**Reproduction**\n\n1. `pyrevit launch <clone> 342 2026 --isolated`, enable the DevTools extension, open a project.\n2. Run **Run All Tests** as the first button: 17 modules, 362 tests, 0 failures.\n3. Run **Run All Tests** again in the same session: the test above fails, the rest pass.\n\n**Cause**\n\n- `pyrevit.add_to_sys_path(BIN_DIR, ADDIN_DIR, ENGINES_DIR)` runs once, at the first `import pyrevit` of an engine.\n- Before every command the runtime then calls `Engine.SetSearchPaths(runtime.ScriptRuntimeConfigs.SearchPaths)` (`IronPythonEngine.cs`, `SetupSearchPaths`, unchanged since 2019). A cached engine does not import `pyrevit` again, so the engine folder (`bin\\netcore\\engines\\IPY342`) is no longer on `sys.path`.\n- A probe in a real button confirmed it: first execution in a fresh engine has the folder once, later executions have 8 entries and no engine folder, and none of the test modules before `test_sys_path` changes that.\n\nThe 7.1 re-run was green on 3.4.2 because Run All Tests was the first command of its session. On 2.7.12 the test passed in every run I made (2026 and 2024); I did not establish why it keeps the folder there.\n\n**To decide**\n\n- Make the test independent of the loader's per-command reset, for example by asserting what `add_to_sys_path` does on its own, or\n- keep the engine folder on `sys.path` in the loader, if something relies on it.\n\nUntil then Run All Tests has to be the first command of a fresh 3.4.2 session in the qualification, or the check fails for this reason alone. No user-facing impact found; imports of cached modules and assemblies do not need the folder.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/pyrevitlabs/pyRevit/issues/4390",
+    "published_date": "2026-12-06",
+    "language": "en",
+    "score": 80,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261206_234319_004",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-06T23:43:19.250840",
+    "updated_at": "2026-12-06T23:43:19.250843",
+    "keywords_detected": [
+      "need",
+      "project"
+    ],
+    "service_type": "BIM_MODELING",
+    "offer_page": "/offers/bim-modeling.html",
+    "budget_detected": "not specified",
+    "recommended_price": "300 - 800 USD",
+    "questions_to_ask": [
+      "Could you describe the project scope and deliverables in detail?",
+      "Do you have any existing drawings or reference documents?",
+      "What is your target budget range?",
+      "What is your expected timeline?",
+      "Which tools/software do you prefer for this project?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261206_234319_004.md"
   },
   {
     "id": "lead_2026_004",
