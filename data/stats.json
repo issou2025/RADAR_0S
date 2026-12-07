@@ -1,7 +1,7 @@
 {
-  "total_leads": 3202,
-  "qualified_leads": 1810,
-  "very_hot_leads": 754,
+  "total_leads": 3206,
+  "qualified_leads": 1813,
+  "very_hot_leads": 757,
   "contacted": 0,
   "won": 0,
   "lost": 0,
@@ -24,7 +24,7 @@
     "BIM_MODELING"
   ],
   "conversion_rate": 0.0,
-  "average_score": 74.6,
-  "average_risk": 1.95,
-  "weekly_report_summary": "Rapport généré le 2026-12-07.\nOpportunités totales : 3202\nPistes qualifiées : 1810 (Score >= 75)\nTrès chaudes : 754 (Score >= 90)\nContactées : 0\nProjets Gagnés : 0\nTaux de conversion : 0.0%\n\nMeilleure source : GitHub Search\nMeilleur service : STRUCTURAL_DRAWINGS\nRecommandation : Focalisez-vous sur le service STRUCTURAL DRAWINGS avec le mot-clé 'need' pour maximiser vos conversions cette semaine."
+  "average_score": 74.61,
+  "average_risk": 1.94,
+  "weekly_report_summary": "Rapport généré le 2026-12-07.\nOpportunités totales : 3206\nPistes qualifiées : 1813 (Score >= 75)\nTrès chaudes : 757 (Score >= 90)\nContactées : 0\nProjets Gagnés : 0\nTaux de conversion : 0.0%\n\nMeilleure source : GitHub Search\nMeilleur service : STRUCTURAL_DRAWINGS\nRecommandation : Focalisez-vous sur le service STRUCTURAL DRAWINGS avec le mot-clé 'need' pour maximiser vos conversions cette semaine."
 }
