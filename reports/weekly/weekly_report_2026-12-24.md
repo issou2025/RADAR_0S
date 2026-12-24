@@ -1,19 +1,19 @@
 # Rapport Client Radar OS - Semaine du 2026-12-24
 
 ## Résumé Commercial
-- **Total Opportunités trouvées :** 3534
-- **Pistes Qualifiées (Score >= 75) :** 2024
-- **Pistes Très Chaudes (Score >= 90) :** 900
+- **Total Opportunités trouvées :** 3542
+- **Pistes Qualifiées (Score >= 75) :** 2027
+- **Pistes Très Chaudes (Score >= 90) :** 902
 - **Clients Contactés :** 0
 - **Contrats Gagnés :** 0
 - **Taux de Conversion Actuel :** 0.00%
 
 ## Analyse des Sources
-- **Sources Principales :** GitHub Search (3530), Google Search (1), RSS Feeds (2), Reddit (1)
+- **Sources Principales :** GitHub Search (3538), Google Search (1), RSS Feeds (2), Reddit (1)
 - **Meilleure Source :** **GitHub Search**
 
 ## Analyse de l'Intérêt Client
-- **Services Demandés :** STRUCTURAL_DRAWINGS (1125), SCAN_TO_BIM (17), PDF_TO_REVIT (57), BIM_MODELING (590), DWG_TO_REVIT (24), PERMIT_DRAWINGS (642), QUANTITY_TAKEOFF (67), HOUSE_PLAN_DESIGN (6), FLUTTER_APP (469), PYTHON_AUTOMATION (230), UNKNOWN (271), AUTOCAD_DRAFTING (21), STATIC_WEBSITE (15)
+- **Services Demandés :** STRUCTURAL_DRAWINGS (1126), SCAN_TO_BIM (17), PDF_TO_REVIT (57), BIM_MODELING (591), DWG_TO_REVIT (24), PERMIT_DRAWINGS (642), QUANTITY_TAKEOFF (67), HOUSE_PLAN_DESIGN (6), FLUTTER_APP (474), PYTHON_AUTOMATION (230), UNKNOWN (272), AUTOCAD_DRAFTING (21), STATIC_WEBSITE (15)
 - **Meilleur Service :** **STRUCTURAL_DRAWINGS**
 - **Mots-clés Détectés :** need, project, available, budget, looking for
 

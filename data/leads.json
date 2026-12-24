@@ -52991,6 +52991,123 @@
     "proposal_path": "/proposals/lead_20261224_125547_003.md"
   },
   {
+    "title": "Wish: put a file on the map, in one call for every schema",
+    "description": "slopifc reads a georeference (`getGeoreferencing`, `get_georeferencing`) but has no call that writes one. Whoever places a finished file writes the entities by hand, and needs a second way for IFC2X3. I did it for 20 files of a town: four schemas, metres, millimetres and feet.\n\n```python\nmodel.place_on_map(\n    crs=\"EPSG:25832\", vertical_datum=\"DHHN2016\",   # name, datum, projection and zone if wanted\n    origin=(501688.0, 5961400.6, 7.5),             # where the model's origin lies, in metres on the map\n    x_axis=(0.994338, 0.106264),                   # or turn=6.1 degrees\n    map_scale=0.9996)                              # scale of the projection at that place, 1 if left out\n```\n\nThe unit of the file goes into the scale by itself. A conversion that is there is replaced, and what only it used is deleted.\n\n**Why it is worth a call:** four things go wrong, and none of them is reported.\n\n- `Scale` carries the unit: 0.001 for millimetres, 0.3048 for feet, and the scale of the projection on top. Forget it, and the house is a thousand times too large on the map.\n- In IFC2X3 the coordinates are `IfcLengthMeasure` in a property set. Without a `Unit` of their own they are in the unit of the file, so in a file in millimetres the town is 500 m from the origin of the map and not 500 km.\n- `XAxisAbscissa` and `XAxisOrdinate` turn the other way than `TrueNorth`.\n- `RefLatitude` and `RefLongitude` of the site may now disagree with the place on the map.\n\n**The smallest version that helps:** CRS name, vertical datum, origin, axis, scale; the unit goes into the scale; `IfcMapConversion` in IFC4 and later, `ePSet_ProjectedCRS` and `ePSet_MapConversion` in IFC2X3; replaces what is there. Latitude, longitude and true north need the formulas of the projection and can stay out, if the answer names the attributes that disagree now. Reading the two property sets (#124) belongs to it.\n\n**What others do:** IfcOpenShell has `georeference.add_georeferencing` and `edit_georeferencing`, one call for all schemas. The caller still works out `Scale`, and in IFC2X3 the coordinates get no unit. Revit asks for a shared point and an angle to true north and writes the rest on export.\n\n**What for:** files from different authors that meet on one map. Merging them (#249) and testing them against each other (#120) need the same calculation.\n\n<details><summary>What I write today (Python): 3 entities in IFC4, 14 in IFC2X3, without replacing and without feet</summary>\n\n```python\nimport slopifc\nfrom slopifc import Enumeration as E, Ref, TypedValue\n\ndef put_on_the_map(model, crs, vertical, origin, axis):\n    \"\"\"The model's origin lies at `origin` (metres on the map), its x axis points along `axis` there.\"\"\"\n    project = model.by_type(\"IfcProject\")[0]\n    context = next(c for c in model.by_type(\"IfcGeometricRepresentationContext\") if c.ContextType == \"Model\")\n    length = next(u for u in project.UnitsInContext.Units if u.type == \"IFCSIUNIT\" and u.UnitType == \"LENGTHUNIT\")  # a file in feet has another class here\n    scale = {\"MILLI\": 0.001, None: 1.0}[length.Prefix]\n    with model.transaction() as tx:\n        new = lambda kind, *values: Ref(tx.create_typed(kind, values))\n        metre = new(\"IfcSIUnit\", slopifc.DERIVED, E(\"LENGTHUNIT\"), None, E(\"METRE\"))\n        if model.schema != \"IFC2X3\":\n            target = new(\"IfcProjectedCRS\", crs, None, None, vertical, None, None, metre)\n            return new(\"IfcMapConversion\", Ref(context.id), target, *origin, *axis, scale)\n        value = lambda name, kind, v, unit=None: new(\"IfcPropertySingleValue\", name, None, TypedValue(kind.upper(), (v,)), unit)\n        sets = {\"ePSet_ProjectedCRS\": [value(\"Name\", \"IfcLabel\", crs), value(\"VerticalDatum\", \"IfcLabel\", vertical), value(\"MapUnit\", \"IfcLabel\", \"METRE\")],\n                \"ePSet_MapConversion\": [value(n, \"IfcLengthMeasure\", v, metre) for n, v in zip((\"Eastings\", \"Northings\", \"OrthogonalHeight\"), origin)]\n                                     + [value(n, \"IfcReal\", v) for n, v in zip((\"XAxisAbscissa\", \"XAxisOrdinate\", \"Scale\"), (*axis, scale))]}\n        owner = Ref(project.OwnerHistory.id)\n        for name, properties in sets.items():\n            new(\"IfcRelDefinesByProperties\", model.generate_global_id(), owner, None, None, [Ref(project.id)], new(\"IfcPropertySet\", model.generate_global_id(), owner, name, None, properties))\n\nOWNER = dict(person=\"p\", organization=\"o\", application=\"a\", application_identifier=\"a\", application_version=\"1\", timestamp=0)\nfor schema in (\"IFC4\", \"IFC2X3\"):\n    model = slopifc.create(schema, timestamp=\"2026-01-01T00:00:00Z\")\n    model.bootstrap(\"P\", length_prefix=\"MILLI\", owner=OWNER if schema == \"IFC2X3\" else None)\n    before = len(model)\n    put_on_the_map(model, \"EPSG:25832\", \"DHHN2016\", (501688.0, 5961400.6, 7.5), (0.994338, 0.106264))\n    model.save(f\"{schema}.ifc\")\n    print(schema, len(model) - before, \"entities;\", \"read back:\", len(slopifc.open(f\"{schema}.ifc\").get_georeferencing()[\"operations\"]), \"operations\")\n```\n\n</details>\n\n```\nIFC4 3 entities; read back: 1 operations\nIFC2X3 14 entities; read back: 0 operations\n```\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/aectooling/slopifc/issues/260",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 90,
+    "score_reasons": [
+      "Contains Revit (+25)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261224_221829_000",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.249147",
+    "updated_at": "2026-12-24T22:18:29.249153",
+    "keywords_detected": [
+      "project",
+      "need"
+    ],
+    "service_type": "BIM_MODELING",
+    "offer_page": "/offers/bim-modeling.html",
+    "budget_detected": "not specified",
+    "recommended_price": "300 - 800 USD",
+    "questions_to_ask": [
+      "Could you describe the project scope and deliverables in detail?",
+      "Do you have any existing drawings or reference documents?",
+      "What is your target budget range?",
+      "What is your expected timeline?",
+      "Which tools/software do you prefer for this project?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/bim-modeling.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_000.md"
+  },
+  {
+    "title": "CI/CD Phase 1: Test Coverage, Regression and Testability Checklist",
+    "description": "## Objective\n\nPart of #307.\n\nImprove regression coverage and testability of OpenVoice's core product behavior, focusing initially on deterministic L1/L2 tests for the macOS app, Rust Host and shared interfaces.\n\nThe remaining gaps identified by the initial review are primarily at the macOS Swift client and application coordination layers. This reflects existing coverage and identified product risks, rather than a requirement to maintain comparable test counts across implementations.\n\nThis checklist is intended to support team review, prioritization, task ownership and parallel implementation.\n\nCI execution, build efficiency, generic test harness reliability, runner infrastructure and reporting are tracked separately in companion #386 (CI/CD Phase 1: Framework, Efficiency and Reliability Checklist).\n\n## Existing coverage and related work\n\nThis work should build on existing test assets rather than duplicate them.\n\n- **#356 — Rust Host regression coverage:** Added regression tests covering audio integrity, dictation failure recovery, translation behavior, model request failures and durable jobs.\n- **#358 — Model configuration:** Tracks configuration save, credential isolation, historical configuration compatibility and related regression coverage.\n- **#374 — Rust Host follow-up fixes:** Addresses job deletion failures, residual recording cleanup on restart and additional Host regression scenarios. Its final implementation and verification evidence should be considered before proposing further Jobs work.\n- **#370 — Contributor CI Matrix and Verify Skill:** Provides existing verification guidance and evidence requirements.\n- **Shared contract tests:** Provide black-box coverage of common Host interfaces and behavior.\n- **#264, #266 and #286:** Define or investigate performance, benchmark and real-model verification.\n\nExisting Rust Host tests should be reused wherever applicable. However, server-side regression coverage does not replace direct verification of Swift client behavior, application state management or client-side effects.\n\n## Implementation principles\n\n- Exercise actual production behavior rather than duplicating production logic in tests.\n- Reuse existing Swift, Rust and shared contract test infrastructure.\n- Introduce minimal, module-specific testability changes only where necessary.\n- Prioritize meaningful failure, recovery and state-isolation scenarios.\n- Use deterministic fixtures, local stub services and isolated test data.\n- Avoid real user credentials, persistent user settings, private recordings and unintended clipboard modifications.\n- Follow the Contributor CI Matrix and `openvoice-verify` skill.\n- Distinguish simulated, live-model and real-device verification evidence.\n- Keep implementation PRs focused and independently reviewable.\n\nSource-level findings and missing regression coverage should not be treated as reproduced runtime defects without supporting evidence.\n\nThe macOS Rust Host is the primary Host implementation target. Python-specific test infrastructure expansion and HarmonyOS-specific device validation are outside the initial scope of this issue.\n\n## Collaboration and prioritization\n\nThe priorities below are proposals, not bug severity classifications or merge-blocking requirements.\n\n- **High:** Recommended initial implementation.\n- **Medium:** Valuable follow-up work that can also be implemented independently.\n- **Conditional:** Requires additional evidence, coordination or infrastructure.\n\nContributors are encouraged to:\n\n- Review the proposed necessity, scope, priority and acceptance criteria.\n- Claim one or more tasks by commenting with the corresponding task IDs.\n- Link existing issues or PRs that already address the same scenarios.\n- Coordinate with relevant module owners where product behavior requires clarification.\n- Link implementation PRs and verification evidence when completing tasks.\n\nTasks may be combined or split into focused PRs where appropriate.\n\nMost tasks can proceed independently without waiting for the companion Framework work.\n\n## Implementation checklist\n\n### A. Settings and test isolation\n\n- [ ] **T01 — Isolate application settings regression tests**\n\n  **Proposed priority:** High\n\n  **Finding:** The existing default settings regression test can return without executing its assertions when relevant values already exist in `UserDefaults.standard`. Other tests also temporarily modify shared persistent settings.\n\n  **Scope:**\n  - Introduce minimal isolated settings support.\n  - Remove conditional false-pass behavior from the affected default settings tests.\n  - Verify representative default values, persistence and independent test state.\n\n  **Acceptance:**\n  - Intended default-value assertions execute regardless of existing user preferences.\n  - Tests introduced or modified by this task do not modify persistent user settings.\n  - Production defaults and existing intended behavior remain unchanged.\n  - Isolated settings can be reused by related regression tests where practical.\n\n  This task does not require a repository-wide migration of every test using `UserDefaults.standard`.\n\n  **References:** `AppSettings.swift`, `DictationFlowTests.swift`, `HostSupervisorTests.swift`.\n\n### B. Host and session lifecycle\n\n- [ ] **T02 — Expand Swift WebSocket lifecycle regression coverage**\n\n  **Proposed priority:** High\n\n  **Finding:** Existing Swift tests cover request construction, event parsing and pre-handshake audio buffering. Direct coverage of connection failure and termination behavior remains limited.\n\n  **Scope:**\n  - Handshake failure and unexpected disconnection.\n  - Stop and Cancel behavior.\n  - Terminal event handling.\n  - Successful subsequent sessions.\n\n  **Acceptance:**\n  - Start and buffered audio retain their expected ordering.\n  - Stop permits expected final results to complete.\n  - Failed or cancelled connections terminate appropriately.\n  - Terminal events do not produce unintended duplicate notifications.\n  - A subsequent session can complete successfully.\n\n  Extend the existing local WebSocket test infrastructure using bounded waits and deterministic synchronization.\n\n  **References:** `HostListenSession.swift`, `HostListenSessionTests.swift`.\n\n- [ ] **T03 — Verify dictation session isolation and result ownership**\n\n  **Proposed priority:** High\n\n  **Finding:** The application contains session ownership protections, but direct regression coverage of asynchronous session transitions and associated side effects is limited.\n\n  **Scope:**\n  - Capture startup failure and session cleanup.\n  - Cancellation followed by a new session.\n  - Delayed events from a previous session.\n  - Representative partial and final result side effects.\n\n  **Acceptance:**\n  - Delayed events from an old session do not incorrectly modify or terminate a newer session.\n  - Failed or cancelled sessions release their owned resources.\n  - Partial results do not trigger unintended final-result side effects.\n  - Final results are not inserted or persisted more than intended.\n  - Successful completion, cancellation and failure produce only their intended mode-specific insertion, clipboard and persistence effects.\n  - Existing legitimate failure fallbacks are preserved.\n\n  Add only the minimum production test entry points required to exercise these behaviors.\n\n  **Related task:** T02. Reuse protocol-level coverage rather than duplicating it.\n\n  **References:** `DictationController.swift`, `HostListenSession.swift`, `DictationFlowTests.swift`.\n\n- [ ] **T04 — Cover Host configuration coordination**\n\n  **Proposed priority:** Medium\n\n  **Finding:** Existing Host lifecycle tests cover several readiness and switching decisions, but some coordination scenarios rely on test-local implementations rather than the actual production path.\n\n  **Scope:**\n  - Unchanged configuration.\n  - Configuration updates while idle.\n  - Deferred updates during an active session.\n  - Consecutive configuration changes.\n\n  **Acceptance:**\n  - Unchanged configuration does not trigger unnecessary restarts.\n  - Updates are applied at the intended lifecycle boundary.\n  - Consecutive changes preserve the latest intended configuration.\n  - Tests exercise relevant production coordination logic.\n\n  Prefer focused production coordination tests over full Host process simulation or a general-purpose mocking framework.\n\n  **References:** `HostSupervisor.swift`, `HostSupervisorTests.swift`.\n\n### C. Audio processing\n\n- [ ] **T05 — Add deterministic PCM conversion regression tests**\n\n  **Proposed priority:** Medium\n\n  **Finding:** Existing audio tests cover session audio storage, slicing, WAV construction and retry behavior. Direct coverage of application-side PCM conversion remains limited.\n\n  **Scope:**\n  - Representative 44.1 kHz and 48 kHz input buffers.\n  - Mono and stereo conversion.\n  - Silence and consecutive buffers.\n\n  **Acceptance:**\n  - The actual PCM conversion path produces the expected output format.\n  - Channel conversion and resampling preserve appropriate audio characteristics within reasonable tolerances.\n  - Silence and consecutive buffers are handled safely.\n\n  Tests should use synthetic audio buffers without requiring microphone access or physical audio devices.\n\n  Avoid brittle byte-for-byte assertions where normal resampling or converter buffering makes them inappropriate.\n\n  **References:** `PCMStreamer.swift`, `SessionAudioTests.swift`.\n\n### D. Agent and translation\n\n- [ ] **T06 — Add Agent HTTP/SSE streaming regression tests**\n\n  **Proposed priority:** High\n\n  **Finding:** Existing Swift Agent tests primarily cover event parsing and state behavior. Direct coverage of the actual streaming HTTP request path is limited.\n\n  **Scope:**\n  - Ordered streaming delta events and final responses.\n  - HTTP failures and premature stream termination.\n  - Request cancellation.\n  - Successful subsequent requests.\n\n  **Acceptance:**\n  - Streaming events are delivered in the expected order.\n  - Terminal and failure events end the stream appropriately.\n  - HTTP and connection failures are surfaced correctly.\n  - Cancellation releases the associated request.\n  - A subsequent request can complete successfully.\n\n  Use a deterministic local HTTP/SSE fixture and the existing configurable Host endpoint.\n\n  This task covers the Host-to-app interface, rather than the model-to-Host streaming behavior already exercised by Rust tests.\n\n  **References:** `HostRespond.swift`, `HostRespondTests.swift`, `AgentChatTests.swift`.\n\n- [ ] **T07 — Verify Agent confirmation failure and recovery**\n\n  **Proposed priority:** Medium\n\n  **Finding:** The confirmation request path does not currently surface relevant HTTP or transport failures to its caller.\n\n  **Scope:**\n  - Verify confirmation request construction.\n  - Cover successful and definitively rejected confirmation requests.\n  - Cover transport failures and interrupted responses.\n  - Define appropriate handling of uncertain request outcomes.\n\n  **Acceptance:**\n  - Confirmation requests contain the expected identifier and decision.\n  - Successful, definitively rejected and uncertain outcomes are distinguished appropriately.\n  - Confirmation failures are not silently treated as successful requests.\n  - Late outcomes do not incorrectly modify unrelated Agent state.\n  - Recovery does not introduce unsafe automatic retries of potentially consumed confirmation requests.\n\n  A transport failure does not necessarily mean that the server did not receive or consume the confirmation.\n\n  Coordinate the intended behavior with the Agent and Computer Use feature owners before modifying production semantics.\n\n  This task concerns error reporting and recovery, not an established authorization bypass.\n\n  **Related task:** T06. Reuse HTTP test fixtures where practical.\n\n  **References:** `HostRespond.swift`, `AgentChat.swift`, #384.\n\n- [ ] **T08 — Expand asynchronous translation workflow regression coverage**\n\n  **Proposed priority:** Medium\n\n  **Finding:** Existing Swift translation tests cover request construction and result interpretation. Additional coverage is needed for the asynchronous retranslation workflow.\n\n  **Scope:**\n  - Successful retranslation.\n  - HTTP and transport failures.\n  - Duplicate requests.\n  - Deletion of a record while retranslation is in progress.\n\n  **Acceptance:**\n  - Successful results update the intended record and associated effects.\n  - Failed requests preserve existing valid data.\n  - Late responses do not recreate deleted records or modify unrelated records.\n  - Duplicate requests do not produce unintended duplicate side effects.\n\n  Reuse existing Host translation coverage rather than repeating the Rust translation response matrix introduced by #356.\n\n  **References:** `TranslateLog.swift`, `TranslateLogTests.swift`.\n\n### E. History and data protection\n\n- [ ] **T09 — Verify History deletion and persistence failure behavior**\n\n  **Proposed priority:** High\n\n  **Finding:** History already has substantial normal-path, persistence and compatibility coverage. However, several filesystem operations do not surface failures, including operations relevant to deleting stored history.\n\n  **Scope:**\n  - Prioritize filesystem failure during Clear History and Disable History.\n  - Verify retained data and application state after failure.\n  - Verify actual on-disk state and behavior after reloading History.\n  - Extend to ordinary save failures and unreadable historical data where justified.\n\n  **Acceptance:**\n  - Failed deletion does not incorrectly appear to have removed retained data.\n  - Verification checks actual disk contents and reloaded state rather than relying solely on in-memory state.\n  - Existing valid or unreadable data is not unnecessarily destroyed.\n  - Ordinary history persistence failure does not incorrectly invalidate otherwise successful dictation, where this additional scenario is included.\n\n  Agree on user-facing failure behavior before implementation.\n\n  Use isolated temporary directories and settings. Broader persistence hardening should remain conditional on demonstrated need.\n\n  **Related task:** T01.\n\n  **References:** `History.swift`, `HistoryTests.swift`, `HistoryFileTests.swift`.\n\n## Related work tracked elsewhere\n\nThe following areas remain relevant but should not be implemented independently under this checklist.\n\n### Model configuration — #358\n\nCoordinate actual configuration save tests, credential persistence failures, historical endpoint validation and translation configuration migration with #358.\n\nExisting Model Listing and discovery coverage, including relevant work in #343, should be reused.\n\nAny additional credential failure handling should be coordinated with the existing configuration work rather than creating a competing implementation.\n\n### Background jobs — #374\n\nExisting regression coverage from #314 and #356 already addresses several cancellation, retry and restart scenarios.\n\n#374 additionally addresses job deletion failure and startup cleanup of residual recordings.\n\nReview the final implementation and verification evidence before proposing further Jobs work.\n\nRemaining scenarios, such as partial directory deletion or repeated cleanup failure, should only become separate tasks if their practical impact justifies additional implementation.\n\nAn existing implementation PR should not be treated as completed work until the applicable implementation and verification requirements have been satisfied.\n\n### Generic test infrastructure\n\nRust integration harness hardening, generic process cleanup infrastructure, CI execution efficiency and test result reporting belong to the companion Framework issue.\n\nModule-specific testability improvements required by the tasks above remain within this issue.\n\n## Conditional real-model coverage\n\n- [ ] **T10 — Establish a minimal real-model functional smoke suite**\n\n  **Proposed priority:** Conditional\n\n  **Finding:** Existing deterministic stub-based tests provide substantial functional coverage, but cannot independently establish that the actual supported model inference chain remains functional.\n\n  **Scope:** Reuse existing benchmark, contract and evaluation assets to establish a small, repeatable real-model functional suite.\n\n  Initial candidates:\n  - English speech recognition.\n  - Chinese speech recognition.\n  - Silence handling.\n\n  Additional candidates, where supported by the available model environment:\n  - Consecutive requests.\n  - Polish.\n  - Translation.\n\n  **Acceptance:**\n  - Tests exercise the actual supported inference path.\n  - Approved fixtures and relevant model revisions are recorded.\n  - Assertions verify meaningful functional results rather than HTTP status alone.\n  - Execution failures are distinguishable from functional output failures.\n  - No private recordings or credentials are required.\n  - Results can be consumed by the companion Framework work.\n\n  This task owns functional scenarios, fixtures and assertions. Model environment preparation, trusted runners, workflow execution and result collection belong to the companion Framework issue.\n\n  Coordinate with #264, #266 and #286 before implementation to avoid duplicating existing benchmark work.\n\n  This task may remain blocked if the required model environment or trusted execution infrastructure is unavailable. Such a blocker must not prevent unrelated deterministic regression tasks from proceeding.\n\n  This task does not establish a new model-quality threshold, performance gate or replacement for D010 release acceptance.\n\n## Recommended implementation order and coordination\n\n| Task | Priority | Coordination |\n| --- | --- | --- |\n| T01 — Settings isolation | High | May support T09 and #358 |\n| T02 — WebSocket lifecycle | High | Coordinate with T03 |\n| T03 — Dictation session isolation | High | Reuse T02 coverage |\n| T06 — Agent SSE streaming | High | May provide fixtures for T07 |\n| T09 — History failure behavior | High | Reuse T01 isolation where practical |\n| T04 — Host configuration coordination | Medium | Coordinate with configuration work |\n| T05 — PCM conversion | Medium | Independent |\n| T07 — Agent confirmation recovery | Medium | Coordinate with Agent feature owners |\n| T08 — Translation workflow | Medium | Independent |\n| T10 — Real-model smoke | Conditional | Requires execution environment coordination |\n\nThese relationships are recommended coordination points, not mandatory sequencing requirements unless the selected implementation actually depends on them.\n\nMost deterministic L1/L2 tasks can proceed using the existing test infrastructure.\n\n## Out of scope for the initial implementation\n\n- General-purpose dependency injection or application simulation frameworks.\n- Comprehensive mode-by-mode and failure-combination test matrices.\n- Full cross-session sentence retry and confirmation-based insertion coverage before the intended product behavior is clarified.\n- Comprehensive historical Python-to-Rust data migration testing.\n- Python-specific test infrastructure expansion.\n- Full real-device capture, permission, hotkey and text insertion automation.\n- Comprehensive Talk and Computer Use feature regression suites.\n- Comprehensive Jobs persistence or transaction redesign.\n- Large-scale model-quality evaluation and new quality or performance gates.\n- CI timing analysis, build optimization, generic harness hardening, runner infrastructure and reporting platform integration.\n\nThese areas may be reconsidered if concrete risks or requirements justify additional work.\n\n## Completion criteria\n\nAn individual task can be marked complete when:\n\n- Its agreed scope and acceptance criteria are satisfied.\n- Relevant production behavior is exercised by added or existing tests.\n- Relevant failure and recovery scenarios are covered.\n- Tests are isolated, repeatable and do not depend on private user data.\n- Applicable verification is completed and reported according to the Contributor CI Matrix.\n- Linked PRs or equivalent existing evidence are recorded.\n- Any skipped, blocked or deferred verification is explicitly documented.\n\nA task does not require a new PR if existing work already satisfies its agreed acceptance criteria.\n\nTasks removed, deferred or determined unnecessary should have their rationale recorded.\n\nCompletion of this issue should be based on the scope agreed by the team, rather than requiring every proposed or conditional task to be implemented.\n\nExisting verification requirements and D010 release acceptance remain unchanged.\n\n## Review requested\n\nFeedback is welcome on:\n\n- The necessity and proposed priority of each task.\n- Missing coverage with meaningful product impact.\n- Existing work that already satisfies proposed acceptance criteria.\n- Product behavior that requires clarification before regression tests are added.\n- Opportunities for independent ownership and parallel implementation.\n\nThe initial review was based on dev at `08de0eb97968a4f52b7f743c9281f50b33efec2e`, building on earlier source and coverage reviews and subsequent checks of #343, #356, #374 and #384.\n\nContributors should refresh the relevant production implementation and existing test coverage before starting each task.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/ThinkFlowLab/OpenVoice/issues/388",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 90,
+    "score_reasons": [
+      "Contains structural drawings (+20)",
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)",
+      "Contains deadline/quote keyword (+5)"
+    ],
+    "client_temperature": "very_hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261224_221829_014",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.255089",
+    "updated_at": "2026-12-24T22:18:29.255091",
+    "keywords_detected": [
+      "available",
+      "need",
+      "job",
+      "proposal"
+    ],
+    "service_type": "STRUCTURAL_DRAWINGS",
+    "offer_page": "/offers/structural-drawings.html",
+    "budget_detected": "not specified",
+    "recommended_price": "800 - 2000 EUR",
+    "questions_to_ask": [
+      "Avez-vous déjà réalisé l'étude de sol géotechnique pour les fondations ?",
+      "Quelles sont les charges d'exploitation particulières (machines, toiture végétalisée) ?",
+      "Fournissez-vous les plans d'architecte définitifs au format DWG ?",
+      "Quels sont les détails d'exécution attendus (nomenclatures d'acier, détails de ferraillage) ?",
+      "Quel est votre calendrier souhaité pour la validation des plans ?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/structural-drawings.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/structural-drawings.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_014.md"
+  },
+  {
     "id": "lead_2026_002",
     "title": "Besoin de plans de structure béton armé pour villa R+1",
     "description": "Je recherche un projeteur structure indépendant pour réaliser les plans d'exécution béton armé (fondations, poutres, dalles, colonnes) d'une villa individuelle R+1 de 180m². Les plans d'architecte DWG sont fournis.",
@@ -117902,6 +118019,63 @@
     "proposal_path": "/proposals/lead_20261223_125111_000.md"
   },
   {
+    "title": "Put the web app online for a trial with friends",
+    "description": "## Outcome\n\nA few friends of Philippe open Tied at `https://tied.nexusvault.dev`, sign in, create a room and join it by invitation.\n\n## Decisions\n\nPhilippe, 2026-12-23 ([#77](https://github.com/PhilJordan18/Tied/issues/77#issuecomment-8007502358)): the site on Railway, `tied-dev` as its database, `tied.nexusvault.dev` as its address.\n\n## Scope\n\n1. Railway configuration and steps in `docs/web-hosting.md`, `wrangler.jsonc` removed\n2. Trial upload at Railway's own address: the folder we checked is served as it is\n3. `tied-dev`: state read, export restored once, test data removed, migrations, functions `catalog` and `catalog-maintenance` with their secrets, daily maintenance call; **sign-up closed before any site built with the values of `tied-dev` is online**\n4. Final address, then `Site URL`\n5. Checks, then the friends\n\n## Out of scope\n\n- Playlists, sessions and other features not on `dev`\n- Store builds (#85), phone links (#81)\n- A paid Supabase plan, a second environment online\n\n## Acceptance criteria\n\n- [ ] The published files are those that `tool/ci/web_publication.py` has just accepted\n- [ ] A deep address answers with the four headers, on the final address\n- [ ] `tied-dev` was exported before the first migration, and its applied migrations equal those of `dev`\n- [ ] The export was restored once in a disposable local database\n- [ ] Philippe accepted the list of accounts and rows to remove\n- [ ] One maintenance call answered 200 and the daily call is set up; forged token, public key alone and wrong secret are refused\n- [ ] A friend on another device signs in and asks to join a room from its link\n- [ ] Railway's log holds no invitation token\n- [ ] Going back to the previous version was tried once\n\n## Dependencies\n\n- #77\n- #172, and #32 for the functions\n\n## Delivery and recovery\n\nEvery action on Railway, Supabase and the DNS is Philippe's. **Part 3 and part 4 each need their own GO.** The site goes back from Railway's dashboard; the database only from the export, since the free plan has no backup.\n\n\n\n\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/PhilJordan18/Tied/issues/175",
+    "published_date": "2026-12-23",
+    "language": "en",
+    "score": 80,
+    "score_reasons": [
+      "Contains buying intent keywords (+20)",
+      "Budget detected (+15)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "hot",
+    "risk_score": 0,
+    "recommended_action": "reply_now",
+    "id": "lead_20261224_221829_012",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.252996",
+    "updated_at": "2026-12-24T22:18:29.252997",
+    "keywords_detected": [
+      "paid",
+      "need"
+    ],
+    "service_type": "UNKNOWN",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "300 - 800 USD",
+    "questions_to_ask": [
+      "Could you describe the project scope and deliverables in detail?",
+      "Do you have any existing drawings or reference documents?",
+      "What is your target budget range?",
+      "What is your expected timeline?",
+      "Which tools/software do you prefer for this project?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_012.md"
+  },
+  {
     "id": "lead_2026_004",
     "title": "Recherche développeur Flutter pour application mobile",
     "description": "Recherche développeur indépendant pour finaliser une application mobile Flutter de e-commerce. Code existant propre, il reste à intégrer la passerelle de paiement Stripe et corriger quelques bugs de navigation.",
@@ -129741,6 +129915,63 @@
       "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
     },
     "proposal_path": "/proposals/lead_20261224_125547_002.md"
+  },
+  {
+    "title": "Put movie loading behind an interface with configurable HTTPS backend",
+    "description": "## Problem\nThe app gets movies from `lib/http/client.dart`, which:\n- hard-codes a temporary ngrok host, which is almost certainly no longer running,\n- uses plain `http`, not HTTPS,\n- exposes a global singleton (`final client = HttpClient()`) that widgets call directly (`MainScreen`),\n- ignores non-200 responses and malformed JSON.\n\nAs a result, the app can't load movies, can't be tested without the network, and breaks the dependency-inversion rule in `docs/ARCHITECTURE.md`.\n\n## Proposal\nPut movie loading behind a domain interface. Make the backend URL configuration rather than code. Handle failures explicitly, and inject the implementation from the composition root.\n\n## Acceptance criteria\n- [ ] Widgets and state holders depend on an abstract movie-source interface, not on an HTTP client\n- [ ] The backend base URL comes from configuration (e.g. `--dart-define`), uses HTTPS, and isn't committed as a hard-coded host\n- [ ] Network errors, non-200 responses and malformed JSON surface as a typed failure, and the UI shows a clear error state\n- [ ] The global `client` singleton is removed\n- [ ] Unit tests cover success and each failure type using a fake, with no real network calls\n\n## Out of scope\n- Caching or offline mode\n- Changes to the backend\n\n## Open question for the owner\nWhat's the production backend URL, and does it serve HTTPS? The architect should ask with `needs-human` if this blocks the plan.\n\nDepends on: #3\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/nehoraigold/jump-scare-app/issues/4",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 70,
+    "score_reasons": [
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)",
+      "Contains deadline/quote keyword (+5)"
+    ],
+    "client_temperature": "warm",
+    "risk_score": 0,
+    "recommended_action": "monitor",
+    "id": "lead_20261224_221829_009",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.251471",
+    "updated_at": "2026-12-24T22:18:29.251472",
+    "keywords_detected": [
+      "need",
+      "proposal"
+    ],
+    "service_type": "FLUTTER_APP",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "1500 - 4000 USD",
+    "questions_to_ask": [
+      "Do you have UI designs ready (Figma, Adobe XD) or should we design the screens?",
+      "Which backend service will the app connect to (REST API, Firebase)?",
+      "Do you require integration with app stores (App Store, Play Store)?",
+      "What state management solution do you prefer (Bloc, Riverpod, Provider)?",
+      "What is your target launch date?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_009.md"
   },
   {
     "id": "lead_2026_005",
@@ -160948,6 +161179,116 @@
       "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
     },
     "proposal_path": "/proposals/lead_20261224_125547_007.md"
+  },
+  {
+    "title": "Raise pubspec SDK constraint to match the real toolchain",
+    "description": "**[Architect] Tech debt**\n\n## Problem\n`pubspec.yaml` declares `sdk: ^3.1.1`, but the dependency graph already needs much newer tooling. `material_ui` (planned in #9) requires Dart `^3.13.0` and Flutter `>=3.47.0`, and `pubspec.lock` already resolves to `dart: \">=3.13.0-0\"`. The declared lower bound is wrong. It also pins the package's **language version** to 3.1, so the code misses newer language features and the current `dart format` style.\n\n## Goal\n- Raise `environment.sdk` to `^3.13.0` and add `flutter: \">=3.47.0\"`.\n- Run `dart format lib test`. The language version changes, so expect a large diff that only reformats code (tall style). Commit it on its own, with no logic changes.\n- `flutter analyze` and `flutter test` stay green. Fix any new lints that the newer language version turns on.\n\n## Notes\n- Do this after #9 merges, and do not combine it with any other change. The reformat touches every file, and that diff should be easy to review.\n- Agree on timing with any open PRs, because they will need a rebase.\n\nPriority P3: no user impact.\n\nDepends on: #9\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/nehoraigold/jump-scare-app/issues/11",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 65,
+    "score_reasons": [
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "warm",
+    "risk_score": 0,
+    "recommended_action": "monitor",
+    "id": "lead_20261224_221829_006",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.250583",
+    "updated_at": "2026-12-24T22:18:29.250585",
+    "keywords_detected": [
+      "need"
+    ],
+    "service_type": "FLUTTER_APP",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "1500 - 4000 USD",
+    "questions_to_ask": [
+      "Do you have UI designs ready (Figma, Adobe XD) or should we design the screens?",
+      "Which backend service will the app connect to (REST API, Firebase)?",
+      "Do you require integration with app stores (App Store, Play Store)?",
+      "What state management solution do you prefer (Bloc, Riverpod, Provider)?",
+      "What is your target launch date?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_006.md"
+  },
+  {
+    "title": "Migrate from material.dart to material_ui and remove deprecation suppressions",
+    "description": "**[Architect] Tech debt**\n\n## Problem\nFlutter 3.50.4 (the version CI uses) deprecates `package:flutter/material.dart` in favour of `package:material_ui/material_ui.dart`. To get CI green, PR #8 (issue #3) suppressed the deprecation with `// ignore: deprecated_member_use` above each of the 10 `material.dart` imports in `lib/`. The owner chose this option on #3. These suppressions also hide any *other* deprecated API use on those import lines.\n\nFind them with: `grep -rn \"ignore: deprecated_member_use\" lib`\n\n## Goal\n- Move every `material.dart` import to `material_ui`.\n- Remove all 10 suppressions.\n- `flutter analyze` stays clean.\n\n## Notes for the tech plan\n- `material_ui` is a new dependency, so it needs an ADR in `docs/ARCHITECTURE.md` (see the architect rules).\n- Do this after #8 merges, and try to time it so it does not collide with the layer restructuring (known violation 9), because both touch every UI file.\n- Expect no visual change. Golden images, where they exist, must stay the same.\n\nPriority P2: there is no user impact, but the suppressions are a blind spot for the analyzer.\n\nDepends on: #3, #13\n\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/nehoraigold/jump-scare-app/issues/9",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 65,
+    "score_reasons": [
+      "Contains buying intent keywords (+20)",
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "warm",
+    "risk_score": 0,
+    "recommended_action": "monitor",
+    "id": "lead_20261224_221829_007",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.250874",
+    "updated_at": "2026-12-24T22:18:29.250876",
+    "keywords_detected": [
+      "need"
+    ],
+    "service_type": "FLUTTER_APP",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "1500 - 4000 USD",
+    "questions_to_ask": [
+      "Do you have UI designs ready (Figma, Adobe XD) or should we design the screens?",
+      "Which backend service will the app connect to (REST API, Firebase)?",
+      "Do you require integration with app stores (App Store, Play Store)?",
+      "What state management solution do you prefer (Bloc, Riverpod, Provider)?",
+      "What is your target launch date?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_007.md"
   },
   {
     "title": "[ENHANCEMENT] Add support for Jupiter v6 API quote routing to optimize cross-dex trade legs",
@@ -199227,6 +199568,112 @@
       "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
     },
     "proposal_path": "/proposals/lead_20261222_130811_009.md"
+  },
+  {
+    "title": "Apply all minor and patch dependency updates",
+    "description": "**[Architect] Tech debt** (one-time repository review)\n\n## Goal\nBring every dependency up to its latest compatible minor or patch version, so that security and bug fixes land in one reviewed PR instead of drifting. Measured with `flutter pub outdated` on Flutter 3.50.4 (2026-12-24):\n\n| Package | Kind | Locked | Latest compatible |\n|---|---|---|---|\n| `http` | direct | 1.2.2 | 1.7.0 |\n| `provider` | direct | 6.1.2 | 6.1.6 |\n| `async`, `boolean_selector`, `http_parser`, `source_span`, `string_scanner`, `term_glyph`, `typed_data`, `web`, `vm_service` and others | transitive | various | 22 upgradable in total |\n\nMajor upgrades are separate issues: `flutter_lints` 6 has its own issue, and `google_fonts` is removed in #14 instead of upgraded.\n\n## Acceptance criteria\n- [ ] The `pubspec.yaml` lower bounds for `http` and `provider` are raised to the versions above, so the resolved versions are guaranteed rather than incidental\n- [ ] `flutter pub upgrade` (not `--major-versions`) is run on the pinned toolchain from #13, and the lockfile is committed\n- [ ] `flutter pub outdated` shows no direct or transitive dependency behind its latest *resolvable* minor or patch, except packages the Flutter SDK pins\n- [ ] Release notes for `http` 1.3 → 1.7 are checked for behavior changes that affect #4's `HttpMovieReader` (timeouts, `ClientException`, the `MockClient` API). Any finding is noted in the PR\n- [ ] CI is green\n\nDepends on: #13, #14\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/nehoraigold/jump-scare-app/issues/15",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 45,
+    "score_reasons": [
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "cold",
+    "risk_score": 0,
+    "recommended_action": "monitor",
+    "id": "lead_20261224_221829_005",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.250226",
+    "updated_at": "2026-12-24T22:18:29.250228",
+    "keywords_detected": [],
+    "service_type": "FLUTTER_APP",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "1500 - 4000 USD",
+    "questions_to_ask": [
+      "Do you have UI designs ready (Figma, Adobe XD) or should we design the screens?",
+      "Which backend service will the app connect to (REST API, Firebase)?",
+      "Do you require integration with app stores (App Store, Play Store)?",
+      "What state management solution do you prefer (Bloc, Riverpod, Provider)?",
+      "What is your target launch date?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_005.md"
+  },
+  {
+    "title": "Move dui's own JavaScript to Rust and connect native apps to the converters",
+    "description": "dui's own code is Rust, the product and the development tools. Today the converters from native style facts to the model are JavaScript (`adapters/native-map`, about 35,000 lines, and about 6,000 lines of product logic in `scripts/platforms`). `dui` itself does not call them, so a real native project shows screens and relations but none of the converted styles and controls.\n\nDecision: [Architecture §4](https://github.com/de-novo/dui/blob/main/docs/en/architecture.md#4-finalized-decisions-2026-11-20).\n\n- [ ] Flutter end to end: `dui open` on one real app shows its styles and controls, compared with Flutter's own picture\n- [ ] Every other converter is in `dui-native-map`; Android, Compose, Apple and GTK each pass the same test with one real app\n- [ ] Types are read from the native TypeScript 7 compiler without Node; the development tools are Rust\n- [ ] Web apps run on V8 inside `dui`, then the document part moves to Rust with equal results\n- [ ] No `.mjs` file of our own is left; CI keeps the number from growing until then\n\nPart of #1493, uses the findings of #1495.\n",
+    "source": "GitHub Search",
+    "source_type": "search_api",
+    "url": "https://github.com/de-novo/dui/issues/1743",
+    "published_date": "2026-12-24",
+    "language": "en",
+    "score": 45,
+    "score_reasons": [
+      "Recent request (+15)",
+      "Deliverable specified (+10)",
+      "Reliable API source (+10)",
+      "Language English/French (+10)"
+    ],
+    "client_temperature": "cold",
+    "risk_score": 0,
+    "recommended_action": "monitor",
+    "id": "lead_20261224_221829_008",
+    "status": "new",
+    "notes": "",
+    "created_at": "2026-12-24T22:18:29.251173",
+    "updated_at": "2026-12-24T22:18:29.251175",
+    "keywords_detected": [
+      "project"
+    ],
+    "service_type": "FLUTTER_APP",
+    "offer_page": "/offers/static-website.html",
+    "budget_detected": "not specified",
+    "recommended_price": "1500 - 4000 USD",
+    "questions_to_ask": [
+      "Do you have UI designs ready (Figma, Adobe XD) or should we design the screens?",
+      "Which backend service will the app connect to (REST API, Firebase)?",
+      "Do you require integration with app stores (App Store, Play Store)?",
+      "What state management solution do you prefer (Bloc, Riverpod, Provider)?",
+      "What is your target launch date?"
+    ],
+    "reply_short": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+    "reply_professional": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+    "replies": {
+      "short_en": "Hello,\n\nI saw your request and I can help you with this Revit/BIM project. I can prepare a clean model and professional drawings from your PDF, DWG, sketch, or existing files.\n\nPlease send the available files so I can review the scope, timeline, and cost.\n\nBest regards.",
+      "prof_en": "Hello,\n\nI saw your request for a Revit/BIM freelancer. I can help you convert your source files (PDF/DWG/sketches) into a clean, accurate, and professional Revit model.\n\nHere is what I can deliver:\n- Fully parametric Revit (RVT) model\n- Precise floor plans, sections, and elevations\n- Clean 3D orthographic views and perspective rendering\n- Document sheets exported to PDF and DWG formats\n\nCould you please share your project requirements, files, and preferred timeline so I can provide a detailed estimate?\n\nBest regards.",
+      "tech_en": "Hello,\n\nI specialize in BIM implementation and building drafting using Autodesk Revit. I can convert your assets into a Revit model configured with correct family parameters, clean wall joins, and accurate level offsets.\n\nMy workflow uses strict Level of Detail (LOD 100 to LOD 300) standards depending on your design phase. I will ensure model hygiene (no redundant elements, clean phases, and purge of unused components).\n\nLet's discuss your project constraints, model template preferences, and shared coordinates setup.\n\nBest regards.",
+      "offer_en": "Hello,\n\nI saw your request and I can assist with this project. I have a dedicated offer page detailing my workflow, deliverables, and typical terms for this specific service:\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nHave a look at the workflow, and feel free to send your files so we can discuss the specifics.\n\nBest regards.",
+      "short_fr": "Bonjour,\n\nJ'ai vu votre demande et je peux vous aider pour ce projet Revit/BIM. Je peux réaliser un modèle propre et des plans professionnels à partir de vos fichiers PDF, DWG, croquis ou documents existants.\n\nN'hésitez pas à m'envoyer les fichiers afin que je puisse étudier le volume de travail, le délai et le coût.\n\nCordialement.",
+      "prof_fr": "Bonjour,\n\nJ'ai pris connaissance de votre demande de prestation. Spécialiste de la conception et modélisation Revit/BIM, je peux vous accompagner pour convertir vos documents (PDF, plans DWG, croquis) en un modèle 3D précis.\n\nVoici les livrables types :\n- Modèle Revit (.RVT) structuré\n- Plans de niveaux, coupes et élévations cotés\n- Vues 3D réalistes et perspectives de présentation\n- Livrables exports PDF et plans DWG d'exécution\n\nPourriez-vous partager vos éléments de base ainsi que vos contraintes de délai pour que je prépare un devis adapté ?\n\nCordialement.",
+      "tech_fr": "Bonjour,\n\nIngénieur/projeteur spécialisé en modélisation BIM sous Revit, je vous propose mes services pour structurer votre projet de manière professionnelle. Je configure les nomenclatures, assure le nettoyage des jonctions d'angles et veille à la cohérence du modèle.\n\nJe travaille selon les standards LOD requis (de 100 à 300) avec des familles correctement paramétrées et un export DWG/IFC propre pour vos partenaires.\n\nDiscutons ensemble de vos contraintes techniques et de l'arborescence projet.\n\nCordialement.",
+      "offer_fr": "Bonjour,\n\nJe suis très intéressé par votre demande. J'ai préparé une page d'offre dédiée détaillant ma méthode de travail, mes réalisations et mes tarifs indicatifs pour ce type de besoin :\n\nhttps://issou2025.github.io/client-radar-os-private/offers/static-website.html\n\nJe vous invite à la consulter et à m'envoyer vos fichiers de base pour démarrer.\n\nCordialement.",
+      "follow_up_3_days": "Hello,\n\nI wanted to follow up on your request. Have you had a chance to review my previous message or check the offer page?\n\nI'm ready to review your files and start when you are.\n\nBest regards.",
+      "follow_up_7_days": "Hello,\n\nI'm checking in one last time regarding your Revit/BIM drafting request. If you are still looking for help, please share your files. Otherwise, no worries, and good luck with your project!\n\nBest regards.",
+      "cautious_risk": "Hello,\n\nI would be glad to look into this project. Please provide the exact scope of work, reference documentation, and budget details so we can formalize a structured agreement before commencing any tasks.\n\nBest regards."
+    },
+    "proposal_path": "/proposals/lead_20261224_221829_008.md"
   },
   {
     "title": "[BUG] Claude Code 2.1.170 ÔÇö all sessions return no_response immediately on Windows 11, query iterator completes in 0s",
