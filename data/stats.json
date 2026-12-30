@@ -1,7 +1,7 @@
 {
-  "total_leads": 3719,
-  "qualified_leads": 2132,
-  "very_hot_leads": 956,
+  "total_leads": 3722,
+  "qualified_leads": 2133,
+  "very_hot_leads": 957,
   "contacted": 0,
   "won": 0,
   "lost": 0,
@@ -26,5 +26,5 @@
   "conversion_rate": 0.0,
   "average_score": 75.09,
   "average_risk": 1.83,
-  "weekly_report_summary": "Rapport généré le 2026-12-29.\nOpportunités totales : 3719\nPistes qualifiées : 2132 (Score >= 75)\nTrès chaudes : 956 (Score >= 90)\nContactées : 0\nProjets Gagnés : 0\nTaux de conversion : 0.0%\n\nMeilleure source : GitHub Search\nMeilleur service : STRUCTURAL_DRAWINGS\nRecommandation : Focalisez-vous sur le service STRUCTURAL DRAWINGS avec le mot-clé 'need' pour maximiser vos conversions cette semaine."
+  "weekly_report_summary": "Rapport généré le 2026-12-30.\nOpportunités totales : 3722\nPistes qualifiées : 2133 (Score >= 75)\nTrès chaudes : 957 (Score >= 90)\nContactées : 0\nProjets Gagnés : 0\nTaux de conversion : 0.0%\n\nMeilleure source : GitHub Search\nMeilleur service : STRUCTURAL_DRAWINGS\nRecommandation : Focalisez-vous sur le service STRUCTURAL DRAWINGS avec le mot-clé 'need' pour maximiser vos conversions cette semaine."
 }
